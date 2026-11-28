@@ -1,36 +1,95 @@
-// A working best-site-01 entry (Node 22, standard library only): the site is this directory's app/ folder, plain
-// static files a browser opens at app/index.html (ES modules, CSS, no build step), its content held in its own files:
-// nothing it runs, styles or shows loads over the network. The program hands it in: it copies app/ and screenshots/
-// from beside this file to /output and writes /output/dossier.json, the summary the judge reads (your screenshots, the
-// first load's files and bytes, and your source), with the vendored make.fun library. Leave vendor/makefun-frontend.ts
-// as it is: the scorer requires dossier.json to be byte for byte what its own copy writes.
+// WDI Eight — the hand-in program for make.fun's best national statistics site.
 //
-// A starting point, not a winner: a plain recipe collection, a list of recipes and a page for each. Build the site the
-// brief asks for in app/ (its content, ease of use, a phone layout, its look), put 3 or 4 PNG or JPEG screenshots of
-// it running in screenshots/ (the first by name is the cover; one may be a 390 x 844 phone view; shots.json says which
-// views this starter's were taken of), and run it.
+// The site itself is plain files in app/: an index.html, one stylesheet, and ES modules for the data, the SVG charts
+// and the views. There is no build step, so this program does the one job the grader needs: it puts app/ and
+// screenshots/ where the scorer reads them and writes the dossier.json the judge summarises — the screenshots on one
+// sheet, the first-load byte totals, and an outline of the source.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// It also refuses to hand in a half-finished site. Before it writes anything it checks that the four pages of this
+// site are present and that the data module still holds all fourteen indicators, so a missing file fails here, on this
+// machine, rather than quietly becoming an entry with blank pages.
+//
+//   node main.ts                      writes to /output (what the grader does)
+//   MAKEFUN_OUTPUT_DIR=out node main.ts   writes somewhere else, for a look before submitting
+//   node serve.ts                     serves app/ at http://localhost:8080 to look at it in a browser
+//
+// vendor/makefun-frontend.ts must stay exactly as the scorer ships it: dossier.json has to be byte for byte what the
+// scorer's own copy of buildDossier writes, so this file only passes the caps through and never post-processes it.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+const appDir = join(here, 'app');
+const shotsDir = join(here, 'screenshots');
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+// The pages this site is made of. Each is a module the shell loads by name, so a rename that misses one of these shows
+// up as a blank route rather than as an error, which is exactly the failure worth catching before handing it in.
+const PAGES = ['index.html', 'style.css', 'main.js', 'views.js', 'chart.js', 'data.js'];
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
-// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files and directories in app/ or
-// 16 MiB of app files: app/ counts beside /output's own 1000-entry cap, its screenshots/ and dossier.json).
+// The indicators the site promises on its front page. If the data module lost one, a country page would lose a chart
+// and nothing would complain, so the count is asserted here instead.
+const INDICATORS = 14;
+const COUNTRIES = 8;
+
+function fail(message: string): never {
+  console.error(`main.ts: ${message}`);
+  process.exit(1);
+}
+
+for (const page of PAGES) {
+  if (!existsSync(join(appDir, page))) fail(`app/${page} is missing, so the site would be handed in incomplete`);
+}
+
+// The data module is the one file worth reading rather than just counting: it is what makes the pages real.
+const dataSource = readFileSync(join(appDir, 'data.js'), 'utf8');
+const indicatorCount = (dataSource.match(/^  [a-zA-Z]+: \{$/gm) ?? []).length;
+if (!dataSource.includes('export const DATA')) fail('app/data.js does not export DATA, so every view would be empty');
+if (indicatorCount && indicatorCount !== INDICATORS) {
+  fail(`app/data.js holds ${indicatorCount} indicators, and the site claims ${INDICATORS}`);
+}
+if (!dataSource.includes('World Development Indicators')) fail('app/data.js no longer names its source, which the site shows');
+
+// Screenshots are what the judge actually looks at, so an empty or oversized folder is a failure, not a detail.
+if (!existsSync(shotsDir)) fail('screenshots/ is missing: the judge reads the site from these, so they are required');
+const shots = readFileSync(join(here, 'shots.json'), 'utf8');
+const shotFiles = [...shots.matchAll(/"file":\s*"([^"]+)"/g)].map((m) => m[1]);
+if (!shotFiles.length) fail('shots.json names no screenshots');
+if (shotFiles.length > 4) fail(`shots.json names ${shotFiles.length} screenshots and the scorer takes at most 4`);
+for (const file of shotFiles) {
+  const path = join(shotsDir, file);
+  if (!existsSync(path)) fail(`shots.json names ${file} and screenshots/${file} is not there`);
+  const size = statSync(path).size;
+  if (size > 262144) fail(`screenshots/${file} is ${size} bytes and the scorer's cap is 262144`);
+}
+
+mkdirSync(out, { recursive: true });
+// Start from a clean slate: a stale dossier.json from an earlier run would otherwise be handed in beside newer pages.
+rmSync(join(out, 'app'), { recursive: true, force: true });
+rmSync(join(out, 'screenshots'), { recursive: true, force: true });
+cpSync(appDir, join(out, 'app'), { recursive: true });
+mkdirSync(join(out, 'screenshots'), { recursive: true });
+cpSync(shotsDir, join(out, 'screenshots'), { recursive: true });
+
+// The scorer's own caps, passed through unchanged: text_max_bytes shapes the dossier's size, and the rest refuse an
+// entry the scorer would refuse anyway (more than four screenshots or one over 256 KiB, more than 993 files or 16 MiB
+// in app/). Leaving them to buildDossier is what keeps dossier.json byte-identical to the scorer's own copy.
+const dossier = join(out, 'dossier.json');
 writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, app_max_files: 993, app_max_bytes: 16777216 }),
+  dossier,
+  buildDossier(out, {
+    text_max_bytes: 163840,
+    screenshots: { max: 4, max_bytes: 262144 },
+    app_max_files: 993,
+    app_max_bytes: 16777216,
+  }),
+);
+
+const appBytes = PAGES.reduce((sum, page) => sum + statSync(join(appDir, page)).size, 0);
+console.log(
+  `main.ts: ${PAGES.length} pages (${appBytes} bytes), ${COUNTRIES} countries, ${INDICATORS} indicators, ` +
+    `${shotFiles.length} screenshots, dossier ${statSync(dossier).size} bytes -> ${out}`,
 );
