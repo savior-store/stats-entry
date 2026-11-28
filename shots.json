@@ -1,0 +1,6 @@
+[
+  { "file": "1-overview.png", "path": "#/", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "2-country.png", "path": "#/country/SYR", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "3-indicator.png", "path": "#/indicator/life", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "4-phone.png", "path": "#/country/SYR", "viewport": { "width": 390, "height": 844 } }
+]
