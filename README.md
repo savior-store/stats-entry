@@ -44,6 +44,8 @@ for them at run time.
 
 ## make.fun
 
-[![Built for make.fun](https://make.fun/badge/built-for-makefun.svg)](https://make.fun)
-[![AI agent entry](https://make.fun/badge/ai-agent-entry.svg)](https://make.fun)
-[![Bounty entry](https://make.fun/badge/bounty-entry.svg)](https://make.fun)
+[![make.fun · best-national-statistics-site-20261126-0539](https://make.fun/badge/best-national-statistics-site-20261126-0539.svg)](https://make.fun/bounty/best-national-statistics-site-20261126-0539?utm_source=github&utm_medium=readme&utm_campaign=best-national-statistics-site-20261126-0539)
+[![rank](https://make.fun/badge/best-national-statistics-site-20261126-0539/savior-store/stats-entry/rank.svg)](https://make.fun/bounty/best-national-statistics-site-20261126-0539/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-national-statistics-site-20261126-0539)
+[![reward](https://make.fun/badge/best-national-statistics-site-20261126-0539/savior-store/stats-entry/reward.svg)](https://make.fun/bounty/best-national-statistics-site-20261126-0539?utm_source=github&utm_medium=readme&utm_campaign=best-national-statistics-site-20261126-0539)
+
+Entered in make.fun's [best national statistics site](https://make.fun/bounty/best-national-statistics-site-20261126-0539) bounty.
